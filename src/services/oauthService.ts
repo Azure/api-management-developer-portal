@@ -1,6 +1,6 @@
 import * as ClientOAuth2 from "client-oauth2";
 import { ISettingsProvider } from "@paperbits/common/configuration";
-import { HttpClient, HttpMethod } from "@paperbits/common/http";
+import { HttpClient, HttpHeader, HttpMethod } from "@paperbits/common/http";
 import { Logger } from "@paperbits/common/logging";
 import { AuthorizationServer } from "../models/authorizationServer";
 import { Utils } from "../utils";
@@ -12,13 +12,15 @@ import { AuthorizationServerForClient } from "../contracts/authorizationServer";
 import { IApiClient } from "../clients";
 import { OAuthTokenResponse } from "../contracts/oauthTokenResponse";
 import { Page } from "../models/page";
+import { IAuthenticator } from "../authentication";
 
 export class OAuthService {
     constructor(
         private readonly httpClient: HttpClient,
         private readonly apiClient: IApiClient,
         private readonly settingsProvider: ISettingsProvider,
-        private readonly logger: Logger
+        private readonly logger: Logger,
+        private readonly authenticator: IAuthenticator
     ) { }
 
     private async generateCodeChallenge(codeVerifier: string): Promise<string> {
@@ -243,10 +245,20 @@ export class OAuthService {
      * @param authorizationServer {AuthorizationServer} Authorization server details.
      */
     public async authenticateClientCredentials(backendUrl: string, authorizationServer: AuthorizationServer, apiName: string): Promise<string> {
+        const headers: HttpHeader[] = [{ name: KnownHttpHeaders.ContentType, value: KnownMimeTypes.Json }];
+
+        // Self-hosted portals are cross-origin to the backend, so the session cookie isn't sent;
+        // pass the user's SAS token explicitly so the backend can check access to the API.
+        const accessToken = await this.authenticator.getAccessToken();
+
+        if (accessToken?.type === "SharedAccessSignature" && !accessToken.isExpired()) {
+            headers.push({ name: KnownHttpHeaders.Authorization, value: accessToken.toString() });
+        }
+
         const response = await this.httpClient.send<any>({
             method: HttpMethod.post,
             url: `${backendUrl}/signin-oauth/credentials/${apiName}`,
-            headers: [{ name: KnownHttpHeaders.ContentType, value: KnownMimeTypes.Json }]
+            headers: headers
         });
 
         if (response.statusCode === 200) {
