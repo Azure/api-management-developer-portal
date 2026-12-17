@@ -12,7 +12,10 @@ describe("OAuthService", () => {
     let httpClientMock: any;
 
     const createService = (accessToken: any): OAuthService => {
-        const authenticatorMock: any = { getAccessToken: () => Promise.resolve(accessToken) };
+        const authenticatorMock: any = {
+            getStoredAccessToken: () => accessToken,
+            getAccessToken: () => { throw new Error("getAccessToken must not be called."); }
+        };
         return new OAuthService(httpClientMock, null, null, null, authenticatorMock);
     };
 

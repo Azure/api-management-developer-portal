@@ -249,7 +249,8 @@ export class OAuthService {
 
         // Self-hosted portals are cross-origin to the backend, so the session cookie isn't sent;
         // pass the user's SAS token explicitly so the backend can check access to the API.
-        const accessToken = await this.authenticator.getAccessToken();
+        // Stored token only: getAccessToken() of ArmAuthenticator (designer) may start an MSAL login.
+        const accessToken = this.authenticator.getStoredAccessToken();
 
         if (accessToken?.type === "SharedAccessSignature" && !accessToken.isExpired()) {
             headers.push({ name: KnownHttpHeaders.Authorization, value: accessToken.toString() });
